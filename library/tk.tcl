@@ -702,6 +702,11 @@ if {[tk windowingsystem] eq "aqua"} {
 
 set ::tk::Priv(IMETextMark) [dict create]
 
+# Windows NT 3.x: the look of that system for the classic widgets.
+if {[tk windowingsystem] eq "win32" && $::tcl_platform(osVersion) < 4.0} {
+    uplevel \#0 [list source -encoding utf-8 [file join $::tk_library winnt3.tcl]]
+}
+
 # Run the Ttk themed widget set initialization
 if {$::ttk::library ne ""} {
     uplevel \#0 [list source -encoding utf-8 $::ttk::library/ttk.tcl]

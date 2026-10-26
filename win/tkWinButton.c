@@ -69,6 +69,8 @@ typedef struct {
     LPSTR boxesBits;		/* Pointer to bitmap data. */
     DWORD boxHeight;		/* Height of each sub-image. */
     DWORD boxWidth;		/* Width of each sub-image. */
+    HBITMAP systemBoxes;	/* Windows NT 3.x: the indicator images of the
+				 * system, in place of the "buttons" image. */
 } ThreadSpecificData;
 static Tcl_ThreadDataKey dataKey;
 
@@ -160,6 +162,26 @@ InitBoxes(void)
 		+ (sizeof(RGBQUAD) << tsdPtr->boxesPtr->biBitCount);
     } else {
 	tsdPtr->boxesPtr = NULL;
+    }
+
+    /*
+     * Windows NT 3.x: check boxes and radio buttons look as those of the
+     * system. Its bitmap OBM_CHECKBOXES has three rows (check box, radio
+     * button, check box with three states) of four images (off, on, off and
+     * pressed, on and pressed).
+     */
+
+    if (tsdPtr->boxesPtr != NULL && LOBYTE(LOWORD(GetVersion())) < 4) {
+	BITMAP info;
+
+	tsdPtr->systemBoxes = LoadBitmapW(NULL, MAKEINTRESOURCEW(32759));
+	if (tsdPtr->systemBoxes != NULL
+		&& GetObjectW(tsdPtr->systemBoxes, sizeof(info), &info)) {
+	    tsdPtr->boxWidth = info.bmWidth / 4;
+	    tsdPtr->boxHeight = info.bmHeight / 3;
+	} else {
+	    tsdPtr->systemBoxes = NULL;
+	}
     }
 }
 
@@ -658,6 +680,24 @@ TkpDisplayButton(
 	x -= butPtr->indicatorSpace;
 	y -= butPtr->indicatorDiameter / 2;
 
+	if (tsdPtr->systemBoxes != NULL) {
+	    HDC boxesDC;
+	    HGDIOBJ oldBitmap;
+
+	    xSrc = (butPtr->flags & SELECTED) ? tsdPtr->boxWidth : 0;
+	    ySrc = (butPtr->type == TYPE_RADIO_BUTTON) ? tsdPtr->boxHeight
+		    : (butPtr->flags & TRISTATED) ? 2 * tsdPtr->boxHeight : 0;
+	    dc = TkWinGetDrawableDC(butPtr->display, pixmap, &state);
+	    boxesDC = CreateCompatibleDC(dc);
+	    oldBitmap = SelectObject(boxesDC, tsdPtr->systemBoxes);
+	    BitBlt(dc, x, y, (int)tsdPtr->boxWidth, (int)tsdPtr->boxHeight,
+		    boxesDC, xSrc, ySrc, SRCCOPY);
+	    SelectObject(boxesDC, oldBitmap);
+	    DeleteDC(boxesDC);
+	    TkWinReleaseDrawableDC(pixmap, dc, &state);
+	    goto indicatorDone;
+	}
+
 	xSrc = (butPtr->flags & (SELECTED|TRISTATED)) ? tsdPtr->boxWidth : 0;
 	if (butPtr->state == STATE_ACTIVE) {
 	    xSrc += tsdPtr->boxWidth*2;
@@ -706,6 +746,7 @@ TkpDisplayButton(
 		tsdPtr->boxesBits, (LPBITMAPINFO) tsdPtr->boxesPtr,
 		DIB_RGB_COLORS, SRCCOPY);
 	TkWinReleaseDrawableDC(pixmap, dc, &state);
+    indicatorDone: ;
     }
 
     /*

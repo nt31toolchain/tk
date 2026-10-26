@@ -158,6 +158,11 @@ proc ttk::LoadThemes {} {
 
 ttk::LoadThemes; rename ::ttk::LoadThemes {}
 
+# Windows NT 3.x: a theme with the look of that system.
+if {[tk windowingsystem] eq "win32" && $::tcl_platform(osVersion) < 4.0} {
+    uplevel #0 [list source -encoding utf-8 [file join $::ttk::library winnt3Theme.tcl]]
+}
+
 ### Select platform-specific default theme:
 #
 # Notes:
@@ -169,7 +174,7 @@ ttk::LoadThemes; rename ::ttk::LoadThemes {}
 #
 
 proc ttk::DefaultTheme {} {
-    set preferred [list aqua vista xpnative winnative]
+    set preferred [list winnt3 aqua vista xpnative winnative]
 
     set userTheme [option get . tkTheme TkTheme]
     if {$userTheme ne {} && ![catch {
